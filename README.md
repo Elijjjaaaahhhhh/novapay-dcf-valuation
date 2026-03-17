@@ -95,14 +95,13 @@ NovaPay_DCF (database)
 
 ### 4. Investment Memo (PowerPoint)
 
-8-slide investment-grade presentation including:
+7-slide investment-grade presentation including:
 - Cover page with key metrics
 - Executive summary with Bull/Base/Bear scenarios
 - Company overview — 3-stream business model
 - Financial summary table FY2024–FY2029
 - DCF valuation — WACC build-up and equity bridge
 - Sensitivity analysis — both 2-variable tables
-- Power BI dashboard showcase
 - Investment conclusion — thesis for each scenario
 
 ---
@@ -143,7 +142,7 @@ NovaPay_DCF (database)
 | SQL Server | 2022 Express | Data layer — staging, model, reporting |
 | SQL Server Management Studio | 19 | Database management and scripting |
 | Power BI Desktop | Latest | Interactive 4-page dashboard |
-| PowerPoint | 365 | 8-slide investment memo |
+| PowerPoint | 365 | 7-slide investment memo |
 
 ---
 
@@ -179,7 +178,7 @@ Moniepoint · Paystack · PalmPay · Kuda · FairMoney · Carbon
 ## Author
 
 **Ibeh Chidera Elijah**
-Portfolio Project #3 — Investment Banking / Big 4 TAS
+— Investment Banking / Big 4 TAS
 March 2026
 
 ---
