@@ -1,188 +1,122 @@
-# NovaPay Financial Services Limited — DCF Valuation Model
+# NovaPay DCF Valuation: From Excel Model to SQL and Power BI
 
-![Status](https://img.shields.io/badge/Status-Complete-brightgreen)
-![Tools](https://img.shields.io/badge/Tools-Excel%20%7C%20SQL%20Server%20%7C%20Power%20BI-blue)
-![Type](https://img.shields.io/badge/Type-Portfolio%20Project-navy)
+NovaPay values a fictional Nigerian digital lender with a fully linked three-statement model and discounted cash flow, then moves the model outputs into a layered SQL Server database and a four-page Power BI valuation report. It shows financial modelling and the data work behind it: one source of assumptions, structured tables, checked views and a report built on those views.
 
-## Overview
+**Role focus:** Analytics Engineering, Financial Analytics | **Stack:** Excel, SQL Server 2022 (T-SQL), Power BI (DAX), PowerPoint
 
-Investment-grade DCF valuation model for **NovaPay Financial Services Limited** — a fictional Nigerian fintech calibrated to real market benchmarks. Built as a portfolio project targeting **Investment Banking (M&A/Coverage)** and **Big 4 Transaction Advisory Services (TAS)** roles.
+![Valuation executive summary](docs/assets/executive-summary.png)
 
-This project demonstrates end-to-end financial modelling and data engineering capability across four tools:
+## Key results
+
+| What | Result |
+|---|---|
+| Base-case valuation | Equity value **NGN 8.24B** (about USD 5.3M), enterprise value NGN 13.14B, WACC 26.4% |
+| Scenario range | NGN -4.78B (bear) to NGN 29.95B (bull), a range of NGN 34.7B |
+| Main value driver | Non-performing loan ratio: equity value turns negative once NPLs reach 7.5% |
+| Data layer | 8 staging tables, 7 views across `staging`, `model` and `reporting` schemas, plus an integrity-check script |
+| Delivery | 9-tab Excel model, 4-page Power BI report with 12 DAX measures, 7-slide investment memo |
+
+**Data note:** NovaPay is a fictional company. Its assumptions are calibrated to public Nigerian benchmarks (CBN rates, Damodaran premiums, listed-peer patterns), and all figures are illustrative. This is not investment advice.
+
+## The problem
+
+Digital lenders in Nigeria grow fast but carry credit risk that can erase value quickly. A valuation needs to show not just one number but **how sensitive that number is** to loan quality, growth and the cost of capital, and it needs to be easy to inspect. Spreadsheet-only models are hard to audit and hard to report from, so this project also builds a clean data layer that a BI tool can read directly.
+
+## Architecture
+
+```text
+Excel model (INPUTS -> Revenue build -> P&L -> Balance sheet -> Cash flow -> DCF -> Sensitivity -> Checks)
+                                   |
+                                   v
+       SQL Server: staging (8 tables) -> model (6 views) -> reporting (1 view)
+                                   |
+                                   v
+              Power BI report (4 pages, 12 DAX measures) -> PowerPoint memo
 ```
-Excel → SQL Server 2022 → Power BI Desktop → PowerPoint
-```
 
----
+## Financial model
 
-## Project Structure
-```
-NOVAPAY FINANCIAL MODEL/
-├── Model/
-│   └── NovaPay_DCF_Model_v1.2.xlsx     # Full integrated financial model
-├── Presentation_Memo/
-│   └── NovaPay_Investment_Memo.pptx    # 8-slide investment memo
-├── Report/
-│   └── NovaPay Valuation Report IB Grade.pbix  # Power BI dashboard
-│   └── NovaPay Valuation Report IB Grade.pdf   # Exported dashboard
-└── SQL Scripts/
-    ├── NovaPay Table Creation.sql
-    ├── NovaPay Create Model Views.sql
-    ├── NovaPay Final Data Integrity Check.sql
-    └── Populate scripts (8 files)
-```
-
----
-
-## What Was Built
-
-### 1. Excel Financial Model
-A fully integrated 3-statement financial model with DCF valuation built from scratch.
-
-**Tabs:**
 | Tab | Contents |
-|-----|----------|
+|---|---|
 | READ ME | Model guide, assumption log, modelling notes |
-| INPUTS | Single source of truth — all hardcoded assumptions |
-| REVENUE BUILD | 3-stream bottoms-up revenue model |
-| P&L | Income statement FY2024–FY2029 |
-| BALANCE SHEET | Assets, liabilities, equity — balances to zero every year |
-| CASH FLOW | OCF, ICF, FCF — FCFF calculated |
-| DCF | WACC, terminal value, enterprise value, equity bridge |
-| SENSITIVITY | 2-variable data tables + bull/base/bear scenarios |
-| CHECKS | Model integrity dashboard — all checks green |
+| INPUTS | Single source of truth for every hardcoded assumption |
+| REVENUE BUILD | Bottom-up model across three revenue streams |
+| P&L | Income statement FY2024-FY2029 |
+| BALANCE SHEET | Assets, liabilities and equity, balancing every year |
+| CASH FLOW | Operating, investing and free cash flow to the firm |
+| DCF | WACC, terminal value, enterprise value and equity bridge |
+| SENSITIVITY | Two-variable tables and bull, base and bear scenarios |
+| CHECKS | Integrity checks that must all pass before outputs are used |
 
-**Key model features:**
-- Fully integrated 3-statement model — net income flows to retained earnings and CFS, closing cash ties to balance sheet
-- IFRS 9-compliant loan loss provisioning as P&L impairment charge
-- Linear interpolation of operating costs from FY2024 to FY2029
-- Gordon Growth Model terminal value with g < WACC validation
-- Balancing plug (wholesale credit lines) with full economic justification
-- Sensitivity tables: WACC vs TGR, Revenue Growth vs NPL ratio
+Design choices worth noting: IFRS 9-style loan loss provisions run through the P&L, the terminal value uses the Gordon Growth Model with a check that growth stays below WACC, and a wholesale credit line acts as the balancing item with its reasoning documented.
 
----
+## Key assumptions
 
-### 2. SQL Server 2022 Data Layer
+| Assumption | Value | Basis |
+|---|---|---|
+| Risk-free rate | 16.5% | CBN 364-day T-bill, 2024 |
+| Equity risk premium | 6.0% | Damodaran emerging-market premium, 2024 |
+| Country risk premium | 4.5% | Nigeria sovereign CDS spread |
+| Beta | 1.35 | Fintech estimate |
+| Cost of equity | 29.1% | CAPM |
+| WACC | 26.4% | 70% equity, 30% debt |
+| Terminal growth rate | 4.5% | Long-run nominal GDP |
+| Company income tax | 30% | CITA |
+| NPL coverage ratio | 80% | IFRS 9 staging |
 
-Three-schema database architecture built in SQL Server 2022 Express.
-```
-NovaPay_DCF (database)
-├── staging    → Raw model outputs from Excel (8 tables)
-├── model      → Clean views for Power BI (6 views)
-└── reporting  → Executive summary layer (1 view)
-```
+## Scenarios
 
-**Tables:** `dim_years`, `revenue_build`, `pl_statement`, `balance_sheet`, `dcf_valuation`, `dcf_summary`, `scenarios`, `wacc_summary`
+| Scenario | Equity value (NGN) | Equity value (USD) | WACC | NPL ratio |
+|---|---:|---:|---:|---:|
+| Bear | -4.78B | -3.08M | 28.4% | 7.5% |
+| **Base** | **8.24B** | **5.32M** | **26.4%** | **4.1%** |
+| Bull | 29.95B | 19.32M | 24.4% | 2.5% |
 
-**Views:** `vw_revenue_summary`, `vw_pl_summary`, `vw_balance_sheet`, `vw_dcf_valuation`, `vw_scenarios`, `vw_wacc_components`, `vw_executive_summary`
+Loan quality matters more than growth here: the bear case is negative even with reasonable revenue growth, because provisions and funding costs absorb the cash flow.
 
----
+## Data layer and report
 
-### 3. Power BI Dashboard
+The SQL Server database separates raw model outputs from what the report reads:
 
-4-page interactive dashboard connected to SQL Server via model/reporting views.
+- **staging:** `dim_years`, `revenue_build`, `pl_statement`, `balance_sheet`, `dcf_valuation`, `dcf_summary`, `scenarios`, `wacc_summary`
+- **model:** `vw_revenue_summary`, `vw_pl_summary`, `vw_balance_sheet`, `vw_dcf_valuation`, `vw_scenarios`, `vw_wacc_components`
+- **reporting:** `vw_executive_summary`
 
-| Page | Contents |
-|------|----------|
-| Executive Summary | 4 KPI cards, scenario comparison, equity bridge, key assumptions |
-| Financial Performance | Revenue growth, EBITDA margin, revenue mix, cost breakdown |
-| DCF & Valuation | FCFF growth, WACC build-up, discount factors |
-| Balance Sheet & Risk | Asset composition, funding structure, loan book vs provisions |
+The Power BI report reads only the `model` and `reporting` views. Its four pages cover the executive summary, financial performance, DCF and valuation, and balance-sheet risk.
 
-**12 DAX measures** including FCFF sum, scenario equity values, Revenue CAGR, and EBITDA margin.
+![DCF and valuation page](docs/assets/dcf-valuation.png)
 
----
+## How to run
 
-### 4. Investment Memo (PowerPoint)
+1. **Excel:** open `Model/NovaPay_DCF_Model_v1.2.xlsx`. Change blue cells on the INPUTS tab only, then confirm every row on CHECKS passes.
+2. **SQL Server:** in SSMS, run `SQL SCRIPTS/NovaPay Table Creation.sql`, then each `NovaPay_Populate_*.sql` script, then `NovaPay Create Model Views.sql`, and finally `NovaPay Final Data Integrity Check.sql`.
+3. **Power BI:** open `Report/NovaPay Valuation Report IB Grade.pbix`, point the source at your SQL Server instance and refresh. A PDF export is in the same folder.
 
-7-slide investment-grade presentation including:
-- Cover page with key metrics
-- Executive summary with Bull/Base/Bear scenarios
-- Company overview — 3-stream business model
-- Financial summary table FY2024–FY2029
-- DCF valuation — WACC build-up and equity bridge
-- Sensitivity analysis — both 2-variable tables
-- Investment conclusion — thesis for each scenario
+## Project structure
 
----
-
-## Valuation Summary
-
-| Scenario | Equity Value (₦B) | Equity Value (USD) | WACC | NPL |
-|----------|-------------------|-------------------|------|-----|
-| **Bear** | -₦4.78B | -$3.08M | 28.4% | 7.5% |
-| **Base** | **₦8.24B** | **$5.32M** | **26.4%** | **4.1%** |
-| **Bull** | ₦29.95B | $19.32M | 24.4% | 2.5% |
-
-**Key finding:** NPL ratio is the primary value driver. Equity value turns negative at NPL above 7.5% regardless of revenue growth.
-
----
-
-## Key Assumptions
-
-| Assumption | Value | Source |
-|------------|-------|--------|
-| Risk Free Rate | 16.5% | CBN 364-day T-bill 2024 |
-| Equity Risk Premium | 6.0% | Damodaran EM Premium 2024 |
-| Country Risk Premium | 4.5% | Nigeria sovereign CDS spread |
-| Beta | 1.35x | Unlevered fintech estimate |
-| Cost of Equity | 29.1% | CAPM |
-| WACC | 26.4% | Weighted average |
-| Terminal Growth Rate | 4.5% | Nigeria long-run nominal GDP |
-| Company Income Tax | 30.0% | CITA 2004 |
-| NPL Coverage Ratio | 80.0% | IFRS 9 Stage 1/2/3 |
-
----
-
-## Tech Stack
-
-| Tool | Version | Purpose |
-|------|---------|---------|
-| Microsoft Excel | 365 | 3-statement model, DCF, sensitivity |
-| SQL Server | 2022 Express | Data layer — staging, model, reporting |
-| SQL Server Management Studio | 19 | Database management and scripting |
-| Power BI Desktop | Latest | Interactive 4-page dashboard |
-| PowerPoint | 365 | 7-slide investment memo |
-
----
-
-## How to Use
-
-### Excel Model
-1. Open `Model/NovaPay_DCF_Model_v1.2.xlsx`
-2. All assumptions live in the **INPUTS tab** (gold tab) in blue font
-3. Change any blue cell — the entire model updates automatically
-4. Check the **CHECKS tab** — all rows must show green before relying on outputs
-
-### SQL Server
-1. Open SSMS and connect to your local SQL Server instance
-2. Run scripts in this order:
-   - `NovaPay Table Creation.sql`
-   - All `NovaPay_Populate_*.sql` scripts
-   - `NovaPay Create Model Views.sql`
-   - `NovaPay Final Data Integrity Check.sql` to verify
-
-### Power BI
-1. Open `Report/NovaPay Valuation Report IB Grade.pbix`
-2. Update the SQL Server connection to your local instance
-3. Refresh data
-
----
-
-## Comparable Companies
-
-Moniepoint · Paystack · PalmPay · Kuda · FairMoney · Carbon
-
----
-
-## Author
-
-**Ibeh Chidera Elijah**
-— Investment Banking / Big 4 TAS
-March 2026
-
----
-
-*This model uses a fictional company calibrated to real Nigerian market benchmarks. All financial data is illustrative. Not investment advice.*
+```text
+novapay-dcf-valuation/
+|-- Model/                 # Excel model (v1.2 is current)
+|-- SQL SCRIPTS/           # table creation, population, views, integrity check
+|-- Report/                # Power BI report (.pbix) and PDF export
+|-- Presentation_Memo/     # 7-slide investment memo
+`-- docs/assets/           # README images
 ```
 
+## Limitations
+
+- The company and its history are fictional, so the valuation shows method, not a market view.
+- Data moves from Excel to SQL through populate scripts, so a change in the model needs the scripts re-run; there is no automated sync.
+- Comparable-company analysis is referenced (Moniepoint, Paystack, PalmPay, Kuda, FairMoney, Carbon) but not built as a separate multiples valuation.
+
+## About the author
+
+Built by **Chidera Elijah Ibeh**, a Business Intelligence Analyst in Lagos working across SQL, Python, Power BI and Microsoft Fabric.
+
+| Certification | Earned | Credential |
+|---|---|---|
+| Microsoft Certified: Fabric Data Engineer Associate (DP-700) | December 2026 | [Verify](https://learn.microsoft.com/en-us/users/elijahibeh-1354/credentials/certification/fabric-data-engineer-associate?tab=credentials-tab) |
+| Microsoft Certified: Fabric Analytics Engineer Associate (DP-600) | November 2026 | [Verify](https://learn.microsoft.com/en-us/users/elijahibeh-1354/credentials/certification/fabric-analytics-engineer-associate?tab=credentials-tab) |
+| Microsoft Certified: Machine Learning Operations Engineer Associate (AI-300) | October 2026 | [Verify](https://learn.microsoft.com/en-us/users/elijahibeh-1354/credentials/certification/operationalizing-machine-learning-and-generative-ai-solutions?tab=credentials-tab) |
+
+[Portfolio](https://chidera-portfolio-rose.vercel.app/) | [LinkedIn](https://www.linkedin.com/in/elijah-ibeh) | [GitHub](https://github.com/Elijjjaaaahhhhh)
